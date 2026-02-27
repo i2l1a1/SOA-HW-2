@@ -1,0 +1,8 @@
+.DS_Store
+.idea/
+.venv
+.env
+generated/
+node_modules/
+__pycache__/
+*.pyc

@@ -1,0 +1,11 @@
+{
+  "name": "marketplace-api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-generator-cli generate -i src/main/resources/openapi/products-api.yaml -g python-fastapi -o generated"
+  },
+  "devDependencies": {
+    "@openapitools/openapi-generator-cli": "^2.13.4"
+  }
+}

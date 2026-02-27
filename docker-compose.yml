@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace
+      POSTGRES_DB: marketplace
+    ports:
+      - "5432:5432"
+
+  flyway:
+    image: flyway/flyway:10
+    depends_on:
+      - postgres
+    command:
+      - -url=jdbc:postgresql://postgres:5432/marketplace
+      - -user=marketplace
+      - -password=marketplace
+      - -locations=filesystem:/flyway/sql
+      - migrate
+    volumes:
+      - ./src/main/resources/db/migration:/flyway/sql

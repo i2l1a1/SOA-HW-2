@@ -1,0 +1,426 @@
+openapi: 3.0.3
+info:
+  title: Marketplace API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Регистрация пользователя
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegister'
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Ошибка валидации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /auth/login:
+    post:
+      summary: Аутентификация, возвращает access и refresh токены
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLogin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokensResponse'
+        '401':
+          description: Неверный email или пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: TOKEN_INVALID
+                message: Неверный email или пароль
+                details: null
+  /auth/refresh:
+    post:
+      summary: Обновление access токена по refresh токену
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRefresh'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokensResponse'
+        '401':
+          description: Refresh токен истёк или невалиден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: REFRESH_TOKEN_INVALID
+                message: Refresh токен истёк или невалиден
+                details: null
+  /products:
+    post:
+      operationId: createProduct
+      summary: Создание товара
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          description: Ошибка валидации входных данных (ограничения из схемы ProductCreate)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: VALIDATION_ERROR
+                message: Ошибка валидации входных данных
+                details:
+                  errors:
+                    - field: body.name
+                      message: String should have at least 1 character
+                    - field: body.price
+                      message: Input should be greater than or equal to 0.01
+    get:
+      operationId: getProducts
+      summary: Список товаров с пагинацией и фильтрацией
+      parameters:
+        - name: page
+          in: query
+          description: Номер страницы (начиная с 0)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Размер страницы
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE, ARCHIVED]
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductsPage'
+        '400':
+          description: Ошибка валидации параметров (например page < 0 или size < 1)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: VALIDATION_ERROR
+                message: Ошибка валидации входных данных
+                details:
+                  errors:
+                    - field: query.page
+                      message: Input should be greater than or equal to 0
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Получение товара по ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '404':
+          description: Товар не найден по ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: PRODUCT_NOT_FOUND
+                message: Товар не найден по ID
+                details: null
+    put:
+      operationId: updateProduct
+      summary: Обновление товара
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          description: Ошибка валидации входных данных (ограничения из схемы ProductUpdate)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: VALIDATION_ERROR
+                message: Ошибка валидации входных данных
+                details:
+                  errors:
+                    - field: body.stock
+                      message: Input should be greater than or equal to 0
+        '404':
+          description: Товар не найден по ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: PRODUCT_NOT_FOUND
+                message: Товар не найден по ID
+                details: null
+    delete:
+      operationId: deleteProduct
+      summary: Мягкое удаление товара (ARCHIVED)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '404':
+          description: Товар не найден по ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error_code: PRODUCT_NOT_FOUND
+                message: Товар не найден по ID
+                details: null
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      title: ApiError
+      type: object
+      required: [error_code, message]
+      properties:
+        error_code:
+          type: string
+          description: Машиночитаемый код ошибки
+        message:
+          type: string
+          description: Человекочитаемое описание
+        details:
+          type: object
+          nullable: true
+          description: Дополнительные данные (опционально)
+      description: |
+        Единый формат ошибок API. Каталог кодов:
+        - PRODUCT_NOT_FOUND (404) — товар не найден по ID
+        - PRODUCT_INACTIVE (409) — попытка заказать неактивный товар
+        - ORDER_NOT_FOUND (404) — заказ не найден по ID
+        - ORDER_LIMIT_EXCEEDED (429) — превышен лимит частоты создания/обновления заказа
+        - ORDER_HAS_ACTIVE (409) — у пользователя уже есть активный заказ
+        - INVALID_STATE_TRANSITION (409) — недопустимый переход состояния заказа
+        - INSUFFICIENT_STOCK (409) — недостаточно товара на складе
+        - PROMO_CODE_INVALID (422) — промокод не найден, истёк, исчерпан или неактивен
+        - PROMO_CODE_MIN_AMOUNT (422) — сумма заказа ниже минимальной для промокода
+        - ORDER_OWNERSHIP_VIOLATION (403) — заказ принадлежит другому пользователю
+        - VALIDATION_ERROR (400) — ошибка валидации входных данных
+        - TOKEN_EXPIRED (401) — access токен истёк
+        - TOKEN_INVALID (401) — access токен отсутствует или невалиден
+        - REFRESH_TOKEN_INVALID (401) — refresh токен истёк или невалиден
+    AuthRegister:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    AuthLogin:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    AuthRefresh:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    TokensResponse:
+      type: object
+      required: [access_token, refresh_token]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+    ProductCreate:
+      title: ProductCreate
+      type: object
+      additionalProperties: false
+      required: [name, price, stock, category, status]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+          maxLength: 4000
+        price:
+          type: number
+          format: decimal
+          minimum: 0.01
+        stock:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+          minLength: 1
+          maxLength: 100
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, ARCHIVED]
+    ProductUpdate:
+      title: ProductUpdate
+      type: object
+      additionalProperties: false
+      required: [name, price, stock, category, status]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+          maxLength: 4000
+        price:
+          type: number
+          format: decimal
+          minimum: 0.01
+        stock:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+          minLength: 1
+          maxLength: 100
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, ARCHIVED]
+    ProductResponse:
+      title: ProductResponse
+      type: object
+      additionalProperties: false
+      required: [id, name, price, stock, category, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+          format: decimal
+          minimum: 0.01
+        stock:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, ARCHIVED]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ProductsPage:
+      title: ProductsPage
+      type: object
+      additionalProperties: false
+      required: [content, totalElements, page, size]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResponse'
+        totalElements:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
